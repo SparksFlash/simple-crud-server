@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const cors = require('cors');
@@ -8,10 +9,12 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// user: SimpleDBUser
-// pass: deHeb8HhWtrInmy3
 
-const uri = "mongodb+srv://SimpleDBUser:deHeb8HhWtrInmy3@cluster0.8z1vnf2.mongodb.net/?appName=Cluster0";
+const uri = process.env.MONGODB_URI;
+if (!uri) {
+    console.error('MONGODB_URI environment variable not set. Set it in .env or the environment.');
+    process.exit(1);
+}
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
@@ -26,14 +29,26 @@ async function run() {
     try {
         await client.connect();
 
-        const database = client.db('usersdb');
-        const userscollection = database.collection('users')
+        const usersCollection = client.db('usersdb').collection('users');
 
 
-        app.post('/users', (req, res)=>{
-            console.log('data in the server', req.body)
+
+        app.get('/users', async(req, res) => {
+            const cursor = usersCollection.find();
+            const result = await cursor.toArray();
+            res.send(result);
         })
 
+        app.post('/users', async(req, res) => {
+            const newUser = req.body;
+            const result = await usersCollection.insertOne(newUser);
+            res.send(result);
+        })
+
+        app.delete('/users/:id', (req, res) => {
+            const id = req.params.id
+            console.log('To be deleted', id)
+        })
 
         await client.db("admin").command({ping: 1});
         console.log("Pinged your deployment. You have successfully connected to MongoDB!")
